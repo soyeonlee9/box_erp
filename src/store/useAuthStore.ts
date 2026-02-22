@@ -6,6 +6,7 @@ interface AuthState {
     isAuthenticated: boolean;
     login: (user: User) => void;
     logout: () => void;
+    setUser: (user: Partial<User>) => void;
     setRoleForPrototype: (role: Role) => void;
 }
 
@@ -14,6 +15,10 @@ export const useAuthStore = create<AuthState>((set) => ({
     isAuthenticated: false,
     login: (user) => set({ user, isAuthenticated: true }),
     logout: () => set({ user: null, isAuthenticated: false }),
+    setUser: (userData) => set((state) => ({
+        user: state.user ? { ...state.user, ...userData } as User : userData as User,
+        isAuthenticated: true
+    })),
     // === 프로토타입용 빠른 권한 전환 함수 ===
     setRoleForPrototype: (role: Role) => set((state) => ({
         user: {

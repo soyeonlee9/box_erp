@@ -1,17 +1,47 @@
 'use client';
 
 import { useOrderStore } from '@/store/useOrderStore';
+import { useFactoryStore } from '@/store/useFactoryStore';
+import { useSpecMasterStore } from '@/store/useSpecMasterStore';
+import { useCommonCodeStore } from '@/store/useCommonCodeStore';
+import { useInventoryStore } from '@/store/useInventoryStore';
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { useRouter } from 'next/navigation';
 import { StatusBadge } from '@/components/ui/Badge';
+import { AlertTriangle, ChevronRight } from 'lucide-react';
+import Link from 'next/link';
 
 export default function ArchetypeDashboard() {
     const { setRoleForPrototype, user } = useAuthStore();
     const router = useRouter();
 
     const { orders, addOrder, updateOrderStatus } = useOrderStore();
-    const [newOrder, setNewOrder] = useState({ boxType: '', quantity: 100, assignedTo: '다원테트라' as '다원테트라' | '외주공장' | null });
+    const { factories } = useFactoryStore();
+    const { specs } = useSpecMasterStore();
+    const { getCodesByGroup } = useCommonCodeStore();
+    const { getLowStockItems } = useInventoryStore();
+
+    // 활성화된 사양 및 공통코드 필터링
+    const activeSpecs = specs.filter(s => s.isActive);
+    const boxTypes = activeSpecs.filter(s => s.category === 'boxType');
+    const paperTypes = activeSpecs.filter(s => s.category === 'paper');
+    const coatings = activeSpecs.filter(s => s.category === 'coating');
+
+    const unitCodes = getCodesByGroup('UNIT').filter(c => c.isActive);
+    const defaultUnit = unitCodes.length > 0 ? unitCodes[0].displayName : '개';
+
+    // Default to first factory if available, or empty string
+    const defaultFactory = factories.length > 0 ? factories[0].name : '';
+    const [newOrder, setNewOrder] = useState({
+        boxType: '',
+        quantity: 100,
+        unit: defaultUnit,
+        assignedTo: defaultFactory,
+        paperType: '',
+        coating: '',
+        isSample: false
+    });
 
     useEffect(() => {
         if (!user || user.role !== 'ARCHETYPE') {
@@ -25,8 +55,17 @@ export default function ArchetypeDashboard() {
         addOrder({
             ...newOrder,
             status: '발주 대기',
+            brand: '아키타입 샘플', // 임시 브랜드 시연용
         });
-        setNewOrder({ boxType: '', quantity: 100, assignedTo: '다원테트라' });
+        setNewOrder({
+            boxType: '',
+            quantity: 100,
+            unit: defaultUnit,
+            assignedTo: defaultFactory,
+            paperType: '',
+            coating: '',
+            isSample: false
+        });
 
         // Add a simple visual feedback
         const btn = document.getElementById('submit-btn');
@@ -52,6 +91,30 @@ export default function ArchetypeDashboard() {
                 </div>
             </div>
 
+            {/* 재고 부족 알림 배너 */}
+            {getLowStockItems().length > 0 && (
+                <div className="bg-red-50 border border-red-200 rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-sm animate-in fade-in slide-in-from-top-4">
+                    <div className="flex items-start gap-3">
+                        <div className="bg-red-100 p-2 rounded-xl">
+                            <AlertTriangle className="w-6 h-6 text-red-600" />
+                        </div>
+                        <div>
+                            <h3 className="text-red-900 font-bold text-base">재고 부족 경고</h3>
+                            <p className="text-red-700 text-sm mt-0.5">
+                                <span className="font-extrabold">{getLowStockItems().length}개</span>의 품목이 안전 재고 수치 이하로 떨어졌습니다. 발주 또는 생산 일정을 확인해주세요.
+                            </p>
+                        </div>
+                    </div>
+                    <Link
+                        href="/archetype/inventory"
+                        className="flex-shrink-0 flex items-center justify-center gap-1.5 px-5 py-2.5 bg-white border border-red-200 hover:bg-red-50 text-red-700 font-bold rounded-xl shadow-sm transition-colors text-sm w-full md:w-auto"
+                    >
+                        재고 관리로 이동
+                        <ChevronRight className="w-4 h-4" />
+                    </Link>
+                </div>
+            )}
+
             {/* 1. 신규 발주 등록 폼 */}
             <div className="bg-white rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-gray-100 overflow-hidden">
                 <div className="px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-blue-50 to-white">
@@ -61,40 +124,124 @@ export default function ArchetypeDashboard() {
                     </h2>
                 </div>
                 <form onSubmit={handleAddSubmit} className="p-6">
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-                        <div className="md:col-span-5">
-                            <label className="block text-sm font-bold text-gray-700 mb-2">📦 박스 종류 및 규격</label>
-                            <input
-                                type="text"
-                                required
-                                value={newOrder.boxType}
-                                onChange={e => setNewOrder({ ...newOrder, boxType: e.target.value })}
-                                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm"
-                                placeholder="예: A형 골판지 상자 (500x400x300)"
-                            />
+                    {/* Add Sample Toggle Section */}
+                    <div className="mb-6 pb-6 border-b border-gray-100">
+                        <label className="block text-sm font-bold text-gray-700 mb-3">🏷️ 발주 유형 선택</label>
+                        <div className="flex bg-gray-100 p-1 rounded-xl w-full max-w-sm">
+                            <button
+                                type="button"
+                                onClick={() => setNewOrder({ ...newOrder, isSample: false })}
+                                className={`flex-1 py-2.5 text-sm font-bold rounded-lg transition-all ${!newOrder.isSample
+                                    ? 'bg-white text-blue-700 shadow-sm border border-gray-200'
+                                    : 'text-gray-500 hover:text-gray-700'
+                                    }`}
+                            >
+                                본 발주 (양산)
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setNewOrder({ ...newOrder, isSample: true })}
+                                className={`flex-1 py-2.5 text-sm font-bold rounded-lg transition-all ${newOrder.isSample
+                                    ? 'bg-amber-100 text-amber-800 shadow-sm border border-amber-200'
+                                    : 'text-gray-500 hover:text-gray-700'
+                                    }`}
+                            >
+                                샘플 발주 (단순 공정)
+                            </button>
                         </div>
+                    </div>
 
-                        <div className="md:col-span-3">
-                            <label className="block text-sm font-bold text-gray-700 mb-2">🔢 발주 수량 (개)</label>
-                            <input
-                                type="number"
-                                min="1"
-                                required
-                                value={newOrder.quantity}
-                                onChange={e => setNewOrder({ ...newOrder, quantity: parseInt(e.target.value) || 0 })}
-                                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm"
-                            />
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+                        <div className="md:col-span-4">
+                            <label className="block text-sm font-bold text-gray-700 mb-2">📦 박스 형태 (규격)</label>
+
+                            {boxTypes.length > 0 ? (
+                                <select
+                                    required
+                                    value={newOrder.boxType}
+                                    onChange={e => setNewOrder({ ...newOrder, boxType: e.target.value })}
+                                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm bg-white"
+                                >
+                                    <option value="" disabled>박스 형태를 선택하세요</option>
+                                    {boxTypes.map(spec => (
+                                        <option key={spec.id} value={spec.name}>{spec.name}</option>
+                                    ))}
+                                    <option value="직접입력">기타 (직접 입력)</option>
+                                </select>
+                            ) : (
+                                <input
+                                    type="text"
+                                    required
+                                    value={newOrder.boxType}
+                                    onChange={e => setNewOrder({ ...newOrder, boxType: e.target.value })}
+                                    className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm"
+                                    placeholder="예: A형 골판지 상자 (500x400x300)"
+                                />
+                            )}
                         </div>
 
                         <div className="md:col-span-4">
+                            <label className="block text-sm font-bold text-gray-700 mb-2">📄 종이 재질 (원단)</label>
+                            <select
+                                value={newOrder.paperType}
+                                onChange={e => setNewOrder({ ...newOrder, paperType: e.target.value })}
+                                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm bg-white"
+                            >
+                                <option value="">재질 미확정 (추후 협의)</option>
+                                {paperTypes.map(spec => (
+                                    <option key={spec.id} value={spec.name}>{spec.name}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="md:col-span-4">
+                            <label className="block text-sm font-bold text-gray-700 mb-2">✨ 후가공 (코팅 옵션)</label>
+                            <select
+                                value={newOrder.coating}
+                                onChange={e => setNewOrder({ ...newOrder, coating: e.target.value })}
+                                className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm bg-white"
+                            >
+                                <option value="">가공 미확정 (추후 협의)</option>
+                                {coatings.map(spec => (
+                                    <option key={spec.id} value={spec.name}>{spec.name}</option>
+                                ))}
+                            </select>
+                        </div>
+
+                        <div className="md:col-span-6">
+                            <label className="block text-sm font-bold text-gray-700 mb-2">🔢 발주 수량 및 단위</label>
+                            <div className="flex gap-2">
+                                <input
+                                    type="number"
+                                    min="1"
+                                    required
+                                    value={newOrder.quantity}
+                                    onChange={e => setNewOrder({ ...newOrder, quantity: parseInt(e.target.value) || 0 })}
+                                    className="flex-1 px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm"
+                                    placeholder="수량 입력"
+                                />
+                                <select
+                                    value={newOrder.unit}
+                                    onChange={e => setNewOrder({ ...newOrder, unit: e.target.value })}
+                                    className="w-1/3 px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm bg-gray-50 font-medium"
+                                >
+                                    {unitCodes.map(code => (
+                                        <option key={code.id} value={code.displayName}>{code.displayName}</option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="md:col-span-6">
                             <label className="block text-sm font-bold text-gray-700 mb-2">🏭 담당 공장 할당</label>
                             <select
                                 value={newOrder.assignedTo || ''}
-                                onChange={e => setNewOrder({ ...newOrder, assignedTo: (e.target.value || null) as any })}
+                                onChange={e => setNewOrder({ ...newOrder, assignedTo: e.target.value })}
                                 className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all shadow-sm bg-white"
                             >
-                                <option value="다원테트라">다원테트라 (내부 파트너)</option>
-                                <option value="외주공장">외주공장 (외부 협력사)</option>
+                                {factories.map(f => (
+                                    <option key={f.id} value={f.name}>{f.name}</option>
+                                ))}
                                 <option value="">미할당 (추후 결정)</option>
                             </select>
                         </div>
@@ -132,28 +279,51 @@ export default function ArchetypeDashboard() {
                                 <th className="px-6 py-4 font-bold">박스 종류</th>
                                 <th className="px-6 py-4 font-bold">수량</th>
                                 <th className="px-6 py-4 font-bold">할당 공장</th>
-                                <th className="px-6 py-4 font-bold">진행 상태</th>
+                                <th className="px-6 py-4 font-bold">진행 상황 및 배송</th>
                                 <th className="px-6 py-4 font-bold text-right">긴급 작업</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-100">
                             {orders.map((order) => (
-                                <tr key={order.id} className="hover:bg-blue-50/30 transition-colors group">
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">{order.id}</td>
+                                <tr key={order.id} className={`hover:bg-blue-50/30 transition-colors group ${order.isSample ? 'bg-amber-50/20' : ''}`}>
+                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900">
+                                        {order.id}
+                                        {order.isSample && (
+                                            <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-800 border border-amber-200">
+                                                샘플
+                                            </span>
+                                        )}
+                                    </td>
                                     <td className="px-6 py-4 text-sm font-medium text-gray-700">{order.boxType}</td>
                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 font-bold">
-                                        {order.quantity.toLocaleString()} <span className="text-gray-400 font-normal text-xs ml-0.5">개</span>
+                                        {order.quantity.toLocaleString()} <span className="text-gray-500 font-medium text-xs ml-0.5">{order.unit || '개'}</span>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap">
-                                        <span className={`text-sm font-bold px-2 py-1 rounded-md ${order.assignedTo === '다원테트라' ? 'bg-emerald-50 text-emerald-700' :
-                                            order.assignedTo === '외주공장' ? 'bg-indigo-50 text-indigo-700' :
-                                                'text-gray-400 bg-gray-50'
+                                        <span className={`text-sm font-bold px-2 py-1 rounded-md ${order.assignedTo
+                                            ? 'bg-indigo-50 text-indigo-700'
+                                            : 'text-gray-400 bg-gray-50'
                                             }`}>
                                             {order.assignedTo || '미할당'}
                                         </span>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap">
-                                        <StatusBadge status={order.status} />
+                                        <div className="flex flex-col gap-2">
+                                            <StatusBadge status={order.status} />
+                                            {order.status === '생산 완료' && order.deliveryMethod && (
+                                                <div className="flex flex-col text-xs mt-1 bg-gray-50 border border-gray-100 p-2 rounded-lg w-max">
+                                                    <div className="flex items-center gap-1.5 text-gray-700">
+                                                        <span className="font-bold text-gray-500">배송:</span>
+                                                        <span className="font-medium">{order.deliveryMethod}</span>
+                                                    </div>
+                                                    {order.trackingNumber && (
+                                                        <div className="flex items-center gap-1.5 text-gray-700 mt-1">
+                                                            <span className="font-bold text-gray-500">정보:</span>
+                                                            <span className="font-medium">{order.trackingNumber}</span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
                                     </td>
                                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm">
                                         {order.status === '발주 대기' && (

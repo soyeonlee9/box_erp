@@ -4,16 +4,19 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useRouter } from 'next/navigation';
 import { LogOut, Menu, UserCircle, Bell } from 'lucide-react';
 import { ROLES } from '@/lib/constants';
+import { createClient } from '@/lib/supabase/client';
 
 export function Header() {
     const { user, logout } = useAuthStore();
     const router = useRouter();
+    const supabase = createClient();
 
     if (!user) return null;
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        await supabase.auth.signOut();
         logout();
-        router.push('/');
+        router.push('/login');
     };
 
     return (

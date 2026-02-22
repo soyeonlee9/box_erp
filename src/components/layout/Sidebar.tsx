@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
 import { cn } from '@/lib/utils';
-import { LayoutDashboard, Package, ClipboardList, Settings, CheckCircle } from 'lucide-react';
+import { LayoutDashboard, Package, ClipboardList, Settings, CheckCircle, Users, Banknote, Store } from 'lucide-react';
 
 export function Sidebar() {
     const { user } = useAuthStore();
@@ -20,8 +20,12 @@ export function Sidebar() {
             case 'ARCHETYPE':
                 return [
                     { name: '통합 대시보드', href: '/archetype', icon: LayoutDashboard },
-                    { name: '발주 관리', href: '/archetype/orders', icon: Package },
+                    { name: 'B2B 발주 관리', href: '/archetype/orders', icon: Package },
+                    { name: 'B2C 발주 관리', href: '/archetype/b2c-orders', icon: Store },
                     { name: '승인/반려 내역', href: '/archetype/approvals', icon: CheckCircle },
+                    { name: '재고 통합 관리', href: '/archetype/inventory', icon: ClipboardList },
+                    { name: '거래처(브랜드) 관리', href: '/archetype/clients', icon: Users },
+                    { name: '정산 관리', href: '/archetype/settlements', icon: Banknote },
                     { name: '시스템 설정', href: '/archetype/settings', icon: Settings },
                 ];
             case 'DAWON':

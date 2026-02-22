@@ -8,7 +8,7 @@ import { StatusBadge } from '@/components/ui/Badge';
 
 export default function OutsourceDashboard() {
     const { setRoleForPrototype, user } = useAuthStore();
-    const { orders, updateOrderStatus } = useOrderStore();
+    const { orders, updateOrderStatus, updateDeliveryInfo } = useOrderStore();
     const router = useRouter();
 
     useEffect(() => {
@@ -71,8 +71,13 @@ export default function OutsourceDashboard() {
                             {/* 카드 상단: 상태 및 주문번호 */}
                             <div className="flex justify-between items-start mb-4">
                                 <div>
-                                    <span className="text-sm font-extrabold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">
+                                    <span className="text-sm font-extrabold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg flex items-center gap-2">
                                         {order.id}
+                                        {order.isSample && (
+                                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-800 border border-amber-200">
+                                                샘플
+                                            </span>
+                                        )}
                                     </span>
                                 </div>
                                 <StatusBadge status={order.status} size="lg" />
@@ -84,7 +89,7 @@ export default function OutsourceDashboard() {
                                     {order.boxType}
                                 </h3>
                                 <p className="text-3xl font-extrabold text-indigo-600 mt-4">
-                                    {order.quantity.toLocaleString()} <span className="text-lg text-gray-500 font-medium ml-1">개 제작</span>
+                                    {order.quantity.toLocaleString()} <span className="text-lg text-gray-500 font-medium ml-1">{order.unit || '개'} 제작</span>
                                 </p>
                                 <p className="text-sm text-gray-400 font-medium mt-3">
                                     접수일: {new Date(order.createdAt).toLocaleDateString()}
@@ -137,14 +142,61 @@ export default function OutsourceDashboard() {
                     </h2>
                     <div className="space-y-3">
                         {completedOrders.map((order) => (
-                            <div key={order.id} className="bg-white p-4 rounded-2xl border border-gray-100 flex items-center justify-between opacity-70">
-                                <div className="flex items-center gap-4">
-                                    <div className="w-10 h-10 bg-green-50 rounded-full flex items-center justify-center text-green-600">
-                                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
+                            <div key={order.id} className="bg-white p-5 rounded-2xl border border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-[0_2px_10px_rgb(0,0,0,0.02)] relative overflow-hidden group hover:border-gray-300 transition-colors">
+                                {/* 장식용 우측 상단 삼각형 그라데이션 */}
+                                <div className="absolute top-0 right-0 w-16 h-16 bg-gradient-to-bl from-green-50 to-transparent -z-10"></div>
+
+                                <div className="flex items-start sm:items-center gap-4">
+                                    <div className="w-12 h-12 bg-green-50 rounded-full flex items-center justify-center text-green-600 shrink-0 shadow-inner">
+                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" /></svg>
                                     </div>
                                     <div>
-                                        <p className="font-bold text-gray-900">{order.boxType}</p>
-                                        <p className="text-sm text-gray-500">{order.quantity.toLocaleString()}개 • 주문번호: {order.id}</p>
+                                        <div className="flex items-center gap-2 mb-1">
+                                            <span className="text-xs font-bold text-gray-400">주문번호: {order.id}</span>
+                                            {order.isSample && (
+                                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-800 border border-amber-200">
+                                                    샘플
+                                                </span>
+                                            )}
+                                        </div>
+                                        <p className="font-extrabold text-gray-900 text-lg leading-tight">{order.boxType}</p>
+                                        <p className="text-sm text-gray-500 font-medium mt-1">{order.quantity.toLocaleString()} {order.unit || '개'}</p>
+                                    </div>
+                                </div>
+
+                                {/* 배송 정보 등록 영역 */}
+                                <div className="flex-1 w-full sm:w-auto sm:max-w-xs bg-gray-50/80 rounded-xl p-3 border border-gray-100 relative">
+                                    <div className="absolute top-0 left-1/2 -translate-x-1/2 -mt-2 bg-white px-2">
+                                        <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">배송 정보</span>
+                                    </div>
+                                    <div className="space-y-2 mt-2">
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-xs font-bold text-gray-500 shrink-0 w-8">방식</span>
+                                            <select
+                                                value={order.deliveryMethod || ''}
+                                                onChange={(e) => updateDeliveryInfo(order.id, e.target.value, order.trackingNumber)}
+                                                className="flex-1 w-full text-xs bg-white border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-500 transition-shadow"
+                                            >
+                                                <option value="">(선택)</option>
+                                                <option value="택배 (CJ대한통운)">택배 (CJ대한통운)</option>
+                                                <option value="택배 (로젠택배)">택배 (로젠택배)</option>
+                                                <option value="용달 (다마스)">용달 (다마스)</option>
+                                                <option value="용달 (1톤 트럭)">용달 (1톤 트럭)</option>
+                                                <option value="퀵서비스">퀵서비스</option>
+                                                <option value="협력사 직접 납품">직접 납품</option>
+                                                <option value="방문 수령">방문 수령</option>
+                                            </select>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <span className="text-xs font-bold text-gray-500 shrink-0 w-8">정보</span>
+                                            <input
+                                                type="text"
+                                                placeholder="송장번호/연락처"
+                                                value={order.trackingNumber || ''}
+                                                onChange={(e) => updateDeliveryInfo(order.id, order.deliveryMethod || '', e.target.value)}
+                                                className="flex-1 w-full text-xs bg-white border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-green-500 transition-shadow placeholder:text-gray-300"
+                                            />
+                                        </div>
                                     </div>
                                 </div>
                             </div>

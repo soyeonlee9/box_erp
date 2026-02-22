@@ -8,7 +8,7 @@ import { StatusBadge } from '@/components/ui/Badge';
 
 export default function DawonDashboard() {
     const { setRoleForPrototype, user } = useAuthStore();
-    const { orders, updateOrderStatus } = useOrderStore();
+    const { orders, updateOrderStatus, updateDeliveryInfo } = useOrderStore();
     const router = useRouter();
 
     useEffect(() => {
@@ -75,8 +75,13 @@ export default function DawonDashboard() {
                         {/* 좌측 정보 영역 */}
                         <div className="flex-1">
                             <div className="flex items-center gap-3 mb-3">
-                                <span className="text-sm font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-md tracking-wide">
+                                <span className="text-sm font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-100 px-2.5 py-1 rounded-md tracking-wide flex items-center gap-2">
                                     {order.id}
+                                    {order.isSample && (
+                                        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-100 text-amber-800 border border-amber-200">
+                                            샘플
+                                        </span>
+                                    )}
                                 </span>
                                 <StatusBadge status={order.status} />
                             </div>
@@ -84,7 +89,7 @@ export default function DawonDashboard() {
                             <div className="flex items-center gap-4 text-sm text-gray-500 font-medium mt-3">
                                 <span className="flex items-center gap-1.5">
                                     <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" /></svg>
-                                    목표 수량: <span className="text-gray-900 font-bold">{order.quantity.toLocaleString()}개</span>
+                                    목표 수량: <span className="text-gray-900 font-bold">{order.quantity.toLocaleString()} {order.unit || '개'}</span>
                                 </span>
                                 <span className="text-gray-300">|</span>
                                 <span className="flex items-center gap-1.5">
@@ -117,9 +122,40 @@ export default function DawonDashboard() {
                             )}
 
                             {order.status === '생산 완료' && (
-                                <div className="w-full px-6 py-3.5 bg-gray-50 text-gray-500 font-bold rounded-xl flex justify-center items-center gap-2 border border-gray-200">
-                                    <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                    생산 완료 및 보고됨
+                                <div className="flex flex-col gap-2 w-full">
+                                    <div className="w-full px-6 py-3 bg-gray-50 text-gray-500 font-bold rounded-xl flex justify-center items-center gap-2 border border-gray-200">
+                                        <svg className="w-5 h-5 text-green-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                                        생산 완료 및 보고됨
+                                    </div>
+                                    <div className="flex flex-col text-xs bg-gray-50 border border-gray-200 p-3 rounded-xl mt-1 space-y-2">
+                                        <div className="flex items-center gap-2 text-gray-700">
+                                            <span className="font-bold text-gray-500 shrink-0 min-w-10">배송:</span>
+                                            <select
+                                                value={order.deliveryMethod || ''}
+                                                onChange={(e) => updateDeliveryInfo(order.id, e.target.value, order.trackingNumber)}
+                                                className="flex-1 w-full bg-white border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                            >
+                                                <option value="">방식 선택</option>
+                                                <option value="택배 (CJ대한통운)">택배 (CJ대한통운)</option>
+                                                <option value="택배 (로젠택배)">택배 (로젠택배)</option>
+                                                <option value="용달 (다마스)">용달 (다마스)</option>
+                                                <option value="용달 (1톤 트럭)">용달 (1톤 트럭)</option>
+                                                <option value="퀵서비스">퀵서비스</option>
+                                                <option value="협력사 직접 납품">협력사 직접 납품</option>
+                                                <option value="방문 수령">방문 수령</option>
+                                            </select>
+                                        </div>
+                                        <div className="flex items-center gap-2 text-gray-700">
+                                            <span className="font-bold text-gray-500 shrink-0 min-w-10">정보:</span>
+                                            <input
+                                                type="text"
+                                                placeholder="송장번호/기사연락처 입력"
+                                                value={order.trackingNumber || ''}
+                                                onChange={(e) => updateDeliveryInfo(order.id, order.deliveryMethod || '', e.target.value)}
+                                                className="flex-1 w-full bg-white border border-gray-200 rounded-lg px-2 py-1.5 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                                            />
+                                        </div>
+                                    </div>
                                 </div>
                             )}
                         </div>
